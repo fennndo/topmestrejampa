@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top Mestre 2027</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root { --bg: #0a1220; --card: #111b2e; --gold: #f5c542; --text: #e8eef7; --muted: #8b9bb4; --border: #1e2d45; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .login-box { background: var(--card); padding: 40px; border-radius: 16px; width: 100%; max-width: 420px; border: 1px solid var(--border); }
+        .login-box h1 { text-align: center; margin-bottom: 24px; color: var(--gold); }
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid var(--border); background: #0d1626; color: white; }
+        button { padding: 12px 20px; background: var(--gold); color: #0a1220; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        .layout { display: none; grid-template-columns: 240px 1fr; min-height: 100vh; }
+        .sidebar { background: #0d1626; border-right: 1px solid var(--border); padding: 24px 16px; }
+        .nav-item { padding: 12px 16px; border-radius: 10px; color: var(--muted); cursor: pointer; margin-bottom: 4px; }
+        .nav-item.active { background: #2a2410; color: var(--gold); }
+        .main { padding: 28px; }
+        .card { background: var(--card); padding: 20px; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        .btn-sm { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; margin-right: 4px; font-size: 13px; }
+        .approve { background: #22c55e; color: white; }
+        .reject, .delete { background: #ef4444; color: white; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <h1>🏆 Top Mestre 2027</h1>
+            <input type="email" id="email" placeholder="E-mail">
+            <input type="password" id="password" placeholder="Senha">
+            <button onclick="login()" style="width:100%;">Entrar</button>
+        </div>
+    </div>
+
+    <div class="layout" id="app">
+        <aside class="sidebar">
+            <div style="font-size:20px; font-weight:700; margin-bottom:24px; color:var(--gold);">🏆 Top Mestre</div>
+            <div class="nav-item active" onclick="showView('profile')">Meu Perfil</div>
+            <div class="nav-item" onclick="showView('ranking')">Ranking</div>
+            <div class="nav-item" id="adminNav" style="display:none;" onclick="showView('admin')">Aprovações</div>
+            <div class="nav-item" id="teachersNav" style="display:none;" onclick="showView('teachers')">Gerenciar Professores</div>
+            <div class="nav-item" onclick="logout()">Sair</div>
+        </aside>
+        <main class="main" id="main"></main>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://opxivogovhoycammjlan.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_I64AH7oyOXoRwhl2nrmYpw_o7ADqhNc';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = null;
+
+        async function login() {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) return alert('Erro: ' + error.message);
+            currentUser = data.user;
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('app').style.display = 'grid';
+            await checkAdmin();
+            showView('profile');
+        }
+
+        async function checkAdmin() {
+            const { data } = await supabase.from('profiles').select('type').eq('email', currentUser.email).single();
+            if (data && data.type === 'Admin') {
+                document.getElementById('adminNav').style.display = 'block';
+                document.getElementById('teachersNav').style.display = 'block';
+            }
+        }
+
+        async function showView(view) {
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            event?.target?.classList.add('active');
+            const main = document.getElementById('main');
+            if (view === 'profile') await renderProfile(main);
+            if (view === 'ranking') await renderRanking(main);
+            if (view === 'admin') await renderAdmin(main);
+            if (view === 'teachers') await renderTeachers(main);
+        }
+
+        async function renderProfile(main) {
+            const { data: profile } = await supabase.from('profiles').select('*').eq('email', currentUser.email).single();
+            main.innerHTML = `
+                <div class="card">
+                    <h2>Olá, ${profile?.name || currentUser.email}!</h2>
+                    <p style="color:var(--muted); margin:8px 0;">${profile?.type || 'Professor'}</p>
+                    <div style="font-size:32px; font-weight:800; color:var(--gold);">${profile?.score || 0} pontos</div>
+                </div>
+                ${profile?.type !== 'Admin' ? `
+                <div class="card">
+                    <h3>Enviar Solicitação</h3>
+                    <select id="type">
+                        <option value="atividade">Atividade Compartilhada (+5)</option>
+                        <option value="dinamica">Dinâmica (+5)</option>
+                        <option value="foto">Foto (+1)</option>
+                        <option value="video">Vídeo (+10)</option>
+                        <option value="aula_dif">Aula Diferenciada (+15)</option>
+                    </select>
+                    <input id="desc" placeholder="Descrição">
+                    <button onclick="submitRequest()">Enviar para Aprovação</button>
+                </div>` : '<div class="card"><p>Use o menu para gerenciar professores e aprovações.</p></div>'}
+            `;
+        }
+
+        async function renderRanking(main) {
+            const { data } = await supabase.from('profiles').select('*').neq('type', 'Admin').order('score', { ascending: false });
+            main.innerHTML = `
+                <h2 style="margin-bottom:16px;">Ranking Geral</h2>
+                <table>
+                    <thead><tr><th>Pos</th><th>Nome</th><th>Tipo</th><th>Pontos</th></tr></thead>
+                    <tbody>
+                        ${(data || []).map((p, i) => `<tr><td>${i+1}º</td><td>${p.name}</td><td>${p.type}</td><td>${p.score}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function renderAdmin(main) {
+            const { data } = await supabase.from('requests').select('*').eq('status', 'pending');
+            main.innerHTML = `
+                <h2>Aprovações Pendentes</h2>
+                <table>
+                    <thead><tr><th>Professor</th><th>Tipo</th><th>Descrição</th><th>Pontos</th><th>Ação</th></tr></thead>
+                    <tbody>
+                        ${(data || []).map(r => `<tr>
+                            <td>${r.teacher_name}</td>
+                            <td>${r.type}</td>
+                            <td>${r.description}</td>
+                            <td>+${r.points}</td>
+                            <td>
+                                <button class="btn-sm approve" onclick="approve('${r.id}', '${r.teacher_email}', ${r.points})">Aprovar</button>
+                                <button class="btn-sm reject" onclick="reject('${r.id}')">Rejeitar</button>
+                            </td>
+                        </tr>`).join('') || '<tr><td colspan="5">Nenhuma pendência</td></tr>'}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function renderTeachers(main) {
+            const { data } = await supabase.from('profiles').select('*').neq('type', 'Admin').order('name');
+            main.innerHTML = `
+                <h2 style="margin-bottom:16px;">Gerenciar Professores</h2>
+                <div class="card">
+                    <h3>Adicionar Professor</h3>
+                    <div class="form-row">
+                        <input id="newEmail" placeholder="E-mail">
+                        <input id="newName" placeholder="Nome completo">
+                        <select id="newType">
+                            <option value="Frontliner">Frontliner</option>
+                            <option value="Horista">Horista</option>
+                        </select>
+                        <button onclick="addTeacher()">Adicionar</button>
+                    </div>
+                    <p style="font-size:12px; color:var(--muted);">O professor precisará ser criado também no Authentication do Supabase com a mesma senha.</p>
+                </div>
+                <table>
+                    <thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Pontos</th><th>Ação</th></tr></thead>
+                    <tbody>
+                        ${(data || []).map(p => `<tr>
+                            <td>${p.name}</td>
+                            <td>${p.email}</td>
+                            <td>
+                                <select onchange="updateType('${p.email}', this.value)">
+                                    <option value="Frontliner" ${p.type === 'Frontliner' ? 'selected' : ''}>Frontliner</option>
+                                    <option value="Horista" ${p.type === 'Horista' ? 'selected' : ''}>Horista</option>
+                                </select>
+                            </td>
+                            <td>${p.score}</td>
+                            <td><button class="btn-sm delete" onclick="removeTeacher('${p.email}')">Remover</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function addTeacher() {
+            const email = document.getElementById('newEmail').value.trim();
+            const name = document.getElementById('newName').value.trim();
+            const type = document.getElementById('newType').value;
+            if (!email || !name) return alert('Preencha e-mail e nome');
+            const { error } = await supabase.from('profiles').insert({ email, name, type, score: 0 });
+            if (error) return alert('Erro: ' + error.message);
+            alert('Professor adicionado!');
+            showView('teachers');
+        }
+
+        async function updateType(email, type) {
+            await supabase.from('profiles').update({ type }).eq('email', email);
+            alert('Tipo atualizado');
+        }
+
+        async function removeTeacher(email) {
+            if (!confirm('Remover este professor?')) return;
+            await supabase.from('profiles').delete().eq('email', email);
+            showView('teachers');
+        }
+
+        async function submitRequest() {
+            const type = document.getElementById('type').value;
+            const desc = document.getElementById('desc').value.trim();
+            if (!desc) return alert('Descreva');
+            const points = { atividade:5, dinamica:5, foto:1, video:10, aula_dif:15 }[type];
+            const { data: profile } = await supabase.from('profiles').select('name').eq('email', currentUser.email).single();
+            await supabase.from('requests').insert({
+                teacher_email: currentUser.email,
+                teacher_name: profile?.name || currentUser.email,
+                type, description: desc, points, status: 'pending'
+            });
+            alert('Enviado!');
+            showView('profile');
+        }
+
+        async function approve(id, email, points) {
+            await supabase.from('requests').update({ status: 'approved' }).eq('id', id);
+            const { data: p } = await supabase.from('profiles').select('score').eq('email', email).single();
+            await supabase.from('profiles').update({ score: (p?.score || 0) + points }).eq('email', email);
+            showView('admin');
+        }
+
+        async function reject(id) {
+            await supabase.from('requests').update({ status: 'rejected' }).eq('id', id);
+            showView('admin');
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            location.reload();
+        }
+    </script>
+</body>
+</html>
